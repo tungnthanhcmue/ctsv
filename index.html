@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quản lý Sinh viên Vi phạm Nội quy Nội trú - Ký túc xá HCMUE (QĐ 434/QĐ-ĐHSP)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="min-h-screen flex flex-col bg-slate-100 text-slate-900">
+
+  <!-- Thanh chuyển nhanh vai trò kiểm thử (Demo Role Switcher) -->
+  <div id="demoSwitcherBar" class="no-print bg-slate-900 text-slate-200 text-xs px-3 sm:px-6 py-2 border-b border-slate-800">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-semibold border border-amber-400/30">
+          <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Chế độ kiểm thử 3 phân quyền
+        </span>
+        <span class="hidden md:inline text-slate-400">Căn cứ Quyết định số 434/QĐ-ĐHSP ngày 02/02/2026</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="text-slate-400 mr-1">Chuyển nhanh:</span>
+        <button type="button" onclick="quickSwitchRole('admin')" id="quickBtn-admin" class="px-2.5 py-1 rounded-md font-medium transition">
+          Admin (BQL KTX)
+        </button>
+        <button type="button" onclick="quickSwitchRole('cv.thanh')" id="quickBtn-staff" class="px-2.5 py-1 rounded-md font-medium transition">
+          Chuyên viên (Tổ QLSV)
+        </button>
+        <button type="button" onclick="quickSwitchRole('49.01.104.018')" id="quickBtn-student1" class="px-2.5 py-1 rounded-md font-medium transition">
+          Sinh viên (Có lỗi chờ giải trình)
+        </button>
+        <button type="button" onclick="quickSwitchRole('50.01.601.042')" id="quickBtn-student2" class="px-2.5 py-1 rounded-md font-medium transition">
+          Sinh viên 2 (P.B305)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Màn hình Đăng nhập (hiển thị khi người dùng bấm Đăng xuất) -->
+  <div id="loginScreen" class="hidden min-h-[calc(100vh-40px)] flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="bg-[#142d63] px-6 py-6 text-white text-center">
+        <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center">
+          <i data-lucide="building-2" class="w-8 h-8 text-sky-300"></i>
+        </div>
+        <p class="text-[11px] uppercase tracking-widest text-sky-200 font-semibold">Trường Đại học Sư phạm TP. Hồ Chí Minh</p>
+        <h1 class="text-lg font-bold mt-1">KÝ TÚC XÁ SINH VIÊN</h1>
+        <p class="text-xs text-slate-300 mt-1">Hệ thống Quản lý Nội quy & Giải trình Vi phạm Nội trú</p>
+      </div>
+      <form id="loginForm" class="p-6 space-y-4">
+        <div id="loginErrorBox" class="hidden p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-medium"></div>
+        <div>
+          <label for="loginUsername" class="block text-xs font-semibold text-slate-700 mb-1">Tên đăng nhập / Mã số sinh viên</label>
+          <input id="loginUsername" type="text" required placeholder="Nhập tài khoản hoặc MSSV..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600">
+        </div>
+        <div>
+          <label for="loginPassword" class="block text-xs font-semibold text-slate-700 mb-1">Mật khẩu</label>
+          <input id="loginPassword" type="password" required placeholder="Nhập mật khẩu..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600">
+        </div>
+        <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-[#142d63] hover:bg-blue-800 text-white font-semibold text-sm transition flex items-center justify-center gap-2 shadow-sm">
+          <i data-lucide="log-in" class="w-4 h-4"></i> Đăng nhập hệ thống
+        </button>
+        <div class="pt-3 border-t border-slate-100 text-[11px] text-slate-500 text-center">
+          Áp dụng theo Quyết định số 434/QĐ-ĐHSP ngày 02/02/2026 của Hiệu trưởng Trường ĐHSP TP.HCM.
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Khung ứng dụng chính -->
+  <div id="mainAppShell" class="flex-1 flex flex-col">
+    <!-- Header chính -->
+    <header class="no-print bg-[#142d63] text-white shadow-md sticky top-0 z-30">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-xl bg-white/10 border border-white/20 flex items-center justify-center shrink-0">
+            <i data-lucide="graduation-cap" class="w-6 h-6 text-sky-300"></i>
+          </div>
+          <div>
+            <div class="text-[11px] uppercase tracking-wider text-sky-200 font-semibold">Trường Đại học Sư phạm Thành phố Hồ Chí Minh</div>
+            <div class="text-base sm:text-lg font-bold leading-tight">BAN QUẢN LÝ KÝ TÚC XÁ — QUẢN LÝ KỶ LUẬT & GIẢI TRÌNH</div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <div id="syncBadge" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 text-sky-200 text-xs border border-white/15">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span id="syncBadgeText">Chế độ Local / Sẵn sàng kết nối GAS</span>
+          </div>
+          <div class="text-right">
+            <div id="currentUserName" class="text-sm font-semibold leading-tight">-</div>
+            <div class="flex items-center justify-end gap-1.5 mt-0.5">
+              <span id="currentUserRoleBadge" class="text-[11px] px-2 py-0.5 rounded-full font-semibold bg-sky-500/20 text-sky-200">-</span>
+              <span id="currentUserDept" class="text-[11px] text-slate-300 hidden sm:inline">-</span>
+            </div>
+          </div>
+          <button type="button" onclick="handleLogout()" title="Đăng xuất" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Thanh điều hướng Tab theo phân quyền -->
+      <nav class="bg-[#0f234f] border-t border-white/10">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 flex items-center gap-1 overflow-x-auto custom-scrollbar">
+          <button type="button" id="nav-dashboard" onclick="switchTab('dashboard')" class="nav-tab-btn px-3.5 py-2.5 text-xs sm:text-sm font-medium whitespace-nowrap flex items-center gap-2 border-b-2 transition">
+            <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Tổng quan
+          </button>
+          <button type="button" id="nav-violations" onclick="switchTab('violations')" class="nav-tab-btn px-3.5 py-2.5 text-xs sm:text-sm font-medium whitespace-nowrap flex items-center gap-2 border-b-2 transition">
+            <i data-lucide="clipboard-list" class="w-4 h-4"></i>
+            <span id="navViolationsLabel">Hồ sơ Vi phạm & Giải trình</span>
+            <span id="navPendingCount" class="px-1.5 py-0.5 text-[11px] rounded-full bg-rose-500 text-white font-bold">0</span>
+          </button>
+          <button type="button" id="nav-emails" onclick="switchTab('emails')" class="nav-tab-btn px-3.5 py-2.5 text-xs sm:text-sm font-medium whitespace-nowrap flex items-center gap-2 border-b-2 transition">
+            <i data-lucide="mail" class="w-4 h-4"></i>
+            <span id="navEmailsLabel">Nhật ký Email Tự động</span>
+            <span id="navEmailCount" class="px-1.5 py-0.5 text-[11px] rounded-full bg-sky-600 text-white font-semibold">0</span>
+          </button>
+          <button type="button" id="nav-regulations" onclick="switchTab('regulations')" class="nav-tab-btn px-3.5 py-2.5 text-xs sm:text-sm font-medium whitespace-nowrap flex items-center gap-2 border-b-2 transition">
+            <i data-lucide="book-open-check" class="w-4 h-4"></i> Quy định 434/QĐ-ĐHSP
+          </button>
+          <button type="button" id="nav-admin" onclick="switchTab('admin')" class="nav-tab-btn px-3.5 py-2.5 text-xs sm:text-sm font-medium whitespace-nowrap flex items-center gap-2 border-b-2 transition">
+            <i data-lucide="settings-2" class="w-4 h-4"></i> Phân quyền & Cấu hình
+          </button>
+        </div>
+      </nav>
+    </header>
+
+    <!-- Nội dung chính -->
+    <main class="no-print flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+      <!-- Banner cảnh báo nổi dành riêng cho Sinh viên khi có hồ sơ chờ giải trình trong 03 ngày làm việc -->
+      <div id="studentUrgentBanner" class="hidden rounded-2xl bg-gradient-to-r from-rose-600 to-amber-600 text-white p-4 sm:p-5 shadow-lg"></div>
+
+      <!-- TAB 1: DASHBOARD TỔNG QUAN (ADMIN & CHUYÊN VIÊN) -->
+      <section id="section-dashboard" class="space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg sm:text-xl font-bold text-slate-900">Bảng điều hành Kỷ luật & Theo dõi Giải trình Nội trú</h2>
+            <p class="text-xs sm:text-sm text-slate-600">Theo dõi thời hạn giải trình 03 ngày làm việc (trừ Thứ Bảy, Chủ Nhật, ngày lễ) và khung xử lý theo Phụ lục VIII — QĐ 434/QĐ-ĐHSP.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="openCreateViolationModal('')" class="px-3.5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-sm transition">
+              <i data-lucide="file-plus-2" class="w-4 h-4"></i> Lập biên bản vi phạm
+            </button>
+            <button type="button" onclick="runOverdueScan()" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-sm transition">
+              <i data-lucide="bell-ring" class="w-4 h-4"></i> Quét hạn 3 ngày & Nhắc mail
+            </button>
+          </div>
+        </div>
+
+        <!-- 4 Thẻ chỉ số KPI -->
+        <div id="dashboardKpiGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+
+        <!-- Biểu đồ thống kê -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Phân bố theo 05 Nhóm hành vi (Phụ lục VIII)</h3>
+                <p class="text-xs text-slate-500">Số lượng biên bản ghi nhận theo nhóm mức độ</p>
+              </div>
+              <span class="text-[11px] px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-medium">QĐ 434/QĐ-ĐHSP</span>
+            </div>
+            <div class="relative h-64">
+              <canvas id="groupChartCanvas"></canvas>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Tiến độ Giải trình (03 ngày LV) & Xử lý</h3>
+                <p class="text-xs text-slate-500">Trạng thái luồng xử lý từ Chuyên viên đến Admin</p>
+              </div>
+              <span class="text-[11px] px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-medium">Thời gian thực</span>
+            </div>
+            <div class="relative h-64">
+              <canvas id="statusChartCanvas"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Danh sách hồ sơ cần ưu tiên xử lý ngay -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-slate-50">
+            <div class="flex items-center gap-2">
+              <i data-lucide="clock-alert" class="w-4 h-4 text-rose-600"></i>
+              <h3 class="text-sm font-bold text-slate-900">Hồ sơ Cần Theo dõi Giải trình / Chờ Thẩm định & Quyết định</h3>
+            </div>
+            <button type="button" onclick="switchTab('violations')" class="text-xs font-semibold text-blue-700 hover:underline">
+              Xem toàn bộ hồ sơ →
+            </button>
+          </div>
+          <div id="priorityActionList" class="divide-y divide-slate-100"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: DANH SÁCH HỒ SƠ VI PHẠM & GIẢI TRÌNH -->
+      <section id="section-violations" class="hidden space-y-4">
+        <!-- Thẻ tóm tắt dành riêng cho Sinh viên khi ở Cổng Sinh viên -->
+        <div id="studentProfileCard" class="hidden bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm"></div>
+
+        <!-- Thanh công cụ tìm kiếm & bộ lọc -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 id="violationSectionTitle" class="text-base sm:text-lg font-bold text-slate-900">Quản lý Biên bản Vi phạm & Giải trình Sinh viên</h2>
+              <p id="violationSectionSubtitle" class="text-xs text-slate-500">Mọi vi phạm tự động gửi Email và yêu cầu sinh viên giải trình trong 03 ngày làm việc.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="btnOpenCreateViolation" onclick="openCreateViolationModal('')" class="px-3.5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs sm:text-sm font-semibold flex items-center gap-1.5 shadow-sm transition">
+                <i data-lucide="plus-circle" class="w-4 h-4"></i> Lập biên bản mới
+              </button>
+              <button type="button" id="btnExportCsv" onclick="exportViolationsCsv()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-medium flex items-center gap-1.5 transition">
+                <i data-lucide="download" class="w-4 h-4"></i> Xuất CSV
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <div class="relative">
+              <input id="filterSearch" type="text" oninput="renderViolationsSection()" placeholder="Tìm MSSV, họ tên, phòng, mã VP..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+            </div>
+            <select id="filterGroup" onchange="renderViolationsSection()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-600">
+              <option value="ALL">Tất cả 05 Nhóm (Phụ lục VIII)</option>
+              <option value="NHOM_1">Nhóm 1: Sinh hoạt, nề nếp</option>
+              <option value="NHOM_2">Nhóm 2: Quản lý nội trú (Giờ giấc, khách, phí)</option>
+              <option value="NHOM_3">Nhóm 3: Tài sản – Cơ sở vật chất, PCCC</option>
+              <option value="NHOM_4">Nhóm 4: An ninh, trật tự</option>
+              <option value="NHOM_5">Nhóm 5: Vi phạm pháp luật (Xử lý ngay)</option>
+            </select>
+            <select id="filterStatus" onchange="renderViolationsSection()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-600">
+              <option value="ALL">Tất cả trạng thái xử lý</option>
+              <option value="CHO_GIAI_TRINH">Đang chờ giải trình (03 ngày LV)</option>
+              <option value="QUA_HAN_GIAI_TRINH">Quá hạn 03 ngày chưa giải trình</option>
+              <option value="DA_GIAI_TRINH">Đã giải trình - Chờ Chuyên viên thẩm định</option>
+              <option value="CHO_QUYET_DINH">Đã thẩm định - Chờ Admin quyết định</option>
+              <option value="DA_XU_LY">Đã ban hành Quyết định xử lý</option>
+              <option value="MIEN_XU_LY">Chấp nhận giải trình - Không kỷ luật</option>
+            </select>
+            <select id="filterBuilding" onchange="renderViolationsSection()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-600">
+              <option value="ALL">Tất cả Khu / Dãy nhà KTX</option>
+              <option value="Khu A">Khu A</option>
+              <option value="Khu B">Khu B</option>
+              <option value="Khu C">Khu C</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Danh sách thẻ hồ sơ vi phạm -->
+        <div id="violationsListContainer" class="space-y-3"></div>
+      </section>
+
+      <!-- TAB 3: HỘP THƯ & NHẬT KÝ EMAIL TỰ ĐỘNG -->
+      <section id="section-emails" class="hidden space-y-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-slate-900">Hộp thư & Nhật ký Gửi Email Tự động (`MailApp`)</h2>
+              <p class="text-xs text-slate-500">Mỗi khi lập biên bản, nhắc hạn 03 ngày làm việc hoặc ban hành quyết định xử lý, hệ thống tự động gửi Email HTML tới sinh viên.</p>
+            </div>
+            <span id="emailRoleScopeBadge" class="text-xs px-3 py-1 rounded-full bg-blue-50 text-blue-700 font-semibold border border-blue-200"></span>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div id="emailLogList" class="lg:col-span-5 space-y-2 max-h-[540px] overflow-y-auto custom-scrollbar pr-1"></div>
+            <div id="emailPreviewPane" class="lg:col-span-7 rounded-xl border border-slate-200 bg-slate-50 p-4 min-h-[380px]"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: TRA CỨU QUY ĐỊNH 434/QĐ-ĐHSP (PHỤ LỤC IV, V, VIII) -->
+      <section id="section-regulations" class="hidden space-y-5">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+          <div class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-200">
+            <div>
+              <span class="inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 mb-1">Văn bản pháp lý gốc</span>
+              <h2 class="text-base sm:text-lg font-bold text-slate-900">Quyết định số 434/QĐ-ĐHSP ngày 02/02/2026 — Quy định Sinh viên nội trú KTX HCMUE</h2>
+              <p class="text-xs text-slate-600 mt-0.5">Tích hợp nguyên văn 05 Nhóm hành vi & Khung xử lý (Phụ lục VIII), Bảng Điểm trừ rèn luyện nội trú (Phụ lục IV) và Giờ mở cổng 05g30 – Tính đi trễ / mở cổng đêm từ 22g30.</p>
+            </div>
+            <div class="w-full sm:w-64">
+              <input id="regSearchInput" type="text" oninput="renderRegulationsSection()" placeholder="Tìm mã hành vi, từ khóa..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-blue-600">
+            </div>
+          </div>
+
+          <!-- Tóm tắt quy tắc quan trọng -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 my-4">
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                <i data-lucide="clock" class="w-4 h-4 text-blue-700"></i> Giờ đóng/mở cổng & Phòng ở
+              </div>
+              <p class="text-xs text-slate-600 mt-1 leading-relaxed">Mở cổng sáng từ <strong>05g30</strong>; giờ bắt đầu tính đi trễ / yêu cầu mở cổng ngoài giờ từ <strong>22g30</strong> hằng ngày. Không nấu ăn trong phòng ở (Phụ lục I Đ.4.3); không tiếp khách trong phòng ở dưới mọi hình thức (Phụ lục V Đ.5.2).</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200">
+              <div class="text-xs font-bold text-amber-900 flex items-center gap-1.5">
+                <i data-lucide="mail-warning" class="w-4 h-4 text-amber-700"></i> Quy định Giải trình 03 ngày làm việc
+              </div>
+              <p class="text-xs text-amber-800 mt-1 leading-relaxed">Khi phát sinh biên bản, sinh viên nhận Email thông báo và phải gửi giải trình trong <strong>03 ngày làm việc</strong>. Thái độ hợp tác, khắc phục là căn cứ xem xét xử lý (Mục I.1c Phụ lục VIII).</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200">
+              <div class="text-xs font-bold text-rose-900 flex items-center gap-1.5">
+                <i data-lucide="award" class="w-4 h-4 text-rose-700"></i> Điểm rèn luyện nội trú (Phụ lục IV)
+              </div>
+              <p class="text-xs text-rose-800 mt-1 leading-relaxed">Mỗi lần vi phạm bị trừ <strong>3 đến 5 điểm</strong> theo 10 mục Phụ lục IV. Sinh viên có ĐRL nội trú <strong>dưới 50 điểm</strong> (xếp loại Yếu) bị phê bình và không gia hạn hợp đồng nội trú.</p>
+            </div>
+          </div>
+
+          <!-- Danh sách 5 nhóm Phụ lục VIII -->
+          <div id="regulationsCatalogContainer" class="space-y-4"></div>
+
+          <!-- Bảng 10 tiêu chí điểm trừ Phụ lục IV -->
+          <div class="mt-6 pt-5 border-t border-slate-200">
+            <h3 class="text-sm font-bold text-slate-900 mb-2.5">Bảng 10 Tiêu chí Điểm trừ Rèn luyện Sinh viên Nội trú (Điều 3, Mục 2 — Phụ lục IV)</h3>
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-slate-100 text-slate-700 font-semibold">
+                  <tr>
+                    <th class="px-3 py-2.5 w-14">STT</th>
+                    <th class="px-3 py-2.5">Nội dung hành vi bị trừ điểm rèn luyện nội trú</th>
+                    <th class="px-3 py-2.5 w-32 text-right">Mức điểm trừ</th>
+                  </tr>
+                </thead>
+                <tbody id="drlDeductionTableBody" class="divide-y divide-slate-200 bg-white"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: QUẢN TRỊ PHÂN QUYỀN, SINH VIÊN & KẾT NỐI GAS (CHỈ ADMIN) -->
+      <section id="section-admin" class="hidden space-y-5">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Quản lý Tài khoản & Phân quyền -->
+          <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-base font-bold text-slate-900">Phân quyền Tài khoản Hệ thống (Admin / Chuyên viên / Sinh viên)</h2>
+                <p class="text-xs text-slate-500">Quản lý quyền truy cập, phân công khu vực phụ trách cho Tổ Quản lý sinh viên</p>
+              </div>
+              <button type="button" onclick="openAddUserModal()" class="px-3 py-1.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold flex items-center gap-1.5">
+                <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> Thêm tài khoản
+              </button>
+            </div>
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+              <table class="w-full text-xs text-left">
+                <thead class="bg-slate-50 text-slate-700 font-semibold">
+                  <tr>
+                    <th class="px-3 py-2.5">Tài khoản / MSSV</th>
+                    <th class="px-3 py-2.5">Họ và tên</th>
+                    <th class="px-3 py-2.5">Vai trò</th>
+                    <th class="px-3 py-2.5">Đơn vị / Phòng</th>
+                    <th class="px-3 py-2.5 text-right">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody id="adminUsersTableBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Cấu hình kết nối Google Apps Script & Ngày nghỉ lễ -->
+          <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Kết nối Serverless Google Apps Script (`Code.gs`)</h2>
+              <p class="text-xs text-slate-500">Đồng bộ trực tiếp với Google Sheets và gửi Email thật qua `MailApp`</p>
+            </div>
+            <div class="space-y-3">
+              <div>
+                <label for="gasUrlInput" class="block text-xs font-semibold text-slate-700 mb-1">URL Web App Google Apps Script (`/exec`)</label>
+                <input id="gasUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-blue-600">
+              </div>
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label for="lateTimeInput" class="block text-xs font-semibold text-slate-700 mb-1">Giờ tính đi trễ / mở cổng đêm</label>
+                  <input id="lateTimeInput" type="time" value="22:30" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-blue-600">
+                </div>
+                <div>
+                  <label for="openTimeInput" class="block text-xs font-semibold text-slate-700 mb-1">Giờ mở cổng buổi sáng</label>
+                  <input id="openTimeInput" type="time" value="05:30" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-blue-600">
+                </div>
+              </div>
+              <div>
+                <label for="holidaysInput" class="block text-xs font-semibold text-slate-700 mb-1">Ngày nghỉ lễ không tính vào 03 ngày làm việc (YYYY-MM-DD, cách nhau dấu phẩy)</label>
+                <input id="holidaysInput" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-blue-600">
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="saveSystemSettings()" class="px-3.5 py-2 rounded-xl bg-[#142d63] hover:bg-blue-800 text-white text-xs font-semibold flex items-center gap-1.5">
+                  <i data-lucide="save" class="w-3.5 h-3.5"></i> Lưu cấu hình
+                </button>
+                <button type="button" onclick="exportBackupJson()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5">
+                  <i data-lucide="database-backup" class="w-3.5 h-3.5"></i> Sao lưu JSON
+                </button>
+                <button type="button" onclick="resetSampleData()" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold flex items-center gap-1.5">
+                  <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Khôi phục dữ liệu mẫu
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Danh sách Sinh viên nội trú & Theo dõi Điểm rèn luyện nội trú (Phụ lục IV) -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Danh sách Sinh viên Nội trú & Điểm Rèn luyện Nội trú (Phụ lục IV)</h2>
+              <p class="text-xs text-slate-500">Tự động cập nhật điểm trừ khi có Quyết định xử lý; cảnh báo sinh viên dưới 50 điểm (Xếp loại Yếu — Không gia hạn hợp đồng nội trú)</p>
+            </div>
+          </div>
+          <div class="overflow-x-auto rounded-xl border border-slate-200">
+            <table class="w-full text-xs text-left">
+              <thead class="bg-slate-50 text-slate-700 font-semibold">
+                <tr>
+                  <th class="px-3 py-2.5">MSSV</th>
+                  <th class="px-3 py-2.5">Họ và tên</th>
+                  <th class="px-3 py-2.5">Phòng / Khu</th>
+                  <th class="px-3 py-2.5">Khoa</th>
+                  <th class="px-3 py-2.5">Email sinh viên</th>
+                  <th class="px-3 py-2.5 text-center">Số lần VP</th>
+                  <th class="px-3 py-2.5 text-right">ĐRL Nội trú</th>
+                  <th class="px-3 py-2.5">Xếp loại (PL IV)</th>
+                </tr>
+              </thead>
+              <tbody id="adminStudentsTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="no-print bg-white border-t border-slate-200 py-3 px-4 sm:px-6 text-xs text-slate-500">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+        <span>© 2026 Ban Quản lý Ký túc xá — Trường Đại học Sư phạm Thành phố Hồ Chí Minh (HCMUE)</span>
+        <span>Căn cứ: Quyết định số 434/QĐ-ĐHSP ngày 02/02/2026 | Mở cổng: 05g30 – Tính đi trễ / mở cổng đêm: sau 22g30</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- MODAL 1: LẬP BIÊN BẢN VI PHẠM MỚI (CHUYÊN VIÊN & ADMIN) -->
+  <div id="createViolationModal" class="no-print hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 bg-[#142d63] text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold">Lập Biên bản Vi phạm Nội quy Nội trú (QĐ 434/QĐ-ĐHSP)</h3>
+          <p class="text-xs text-sky-200">Hệ thống tự động gửi Email thông báo & tính hạn giải trình 03 ngày làm việc</p>
+        </div>
+        <button type="button" onclick="closeModal('createViolationModal')" class="p-1.5 rounded-lg hover:bg-white/10">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="createViolationForm" class="p-5 overflow-y-auto custom-scrollbar space-y-4 text-xs sm:text-sm">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="cvStudentSelect" class="block text-xs font-semibold text-slate-700 mb-1">Chọn sinh viên nội trú *</label>
+            <select id="cvStudentSelect" required onchange="onCreateStudentChange()" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"></select>
+          </div>
+          <div>
+            <label for="cvStudentEmail" class="block text-xs font-semibold text-slate-700 mb-1">Email nhận thông báo & yêu cầu giải trình *</label>
+            <input id="cvStudentEmail" type="email" required class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-600">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="cvRoom" class="block text-xs font-semibold text-slate-700 mb-1">Phòng ở / Khu</label>
+            <input id="cvRoom" type="text" readonly class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-slate-700">
+          </div>
+          <div>
+            <label for="cvOccurredAt" class="block text-xs font-semibold text-slate-700 mb-1">Thời điểm ghi nhận vi phạm *</label>
+            <input id="cvOccurredAt" type="datetime-local" required onchange="updateDeadlinePreview()" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-600">
+          </div>
+          <div>
+            <label for="cvLocation" class="block text-xs font-semibold text-slate-700 mb-1">Địa điểm vi phạm *</label>
+            <input id="cvLocation" type="text" required placeholder="VD: Cổng chính KTX / Phòng A204" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-600">
+          </div>
+        </div>
+
+        <div>
+          <label for="cvRuleSelect" class="block text-xs font-semibold text-slate-700 mb-1">Hành vi vi phạm theo Phụ lục VIII (Quyết định 434/QĐ-ĐHSP) *</label>
+          <select id="cvRuleSelect" required onchange="onCreateRuleChange()" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"></select>
+        </div>
+
+        <!-- Hộp tự động đối chiếu Khung xử lý Phụ lục VIII & Hạn 03 ngày làm việc -->
+        <div id="cvAutoRuleSummary" class="p-3.5 rounded-xl bg-blue-50 border border-blue-200 space-y-1.5 text-xs"></div>
+
+        <div>
+          <label for="cvDescription" class="block text-xs font-semibold text-slate-700 mb-1">Mô tả chi tiết sự việc & hiện trạng ghi nhận *</label>
+          <textarea id="cvDescription" rows="3" required placeholder="Ghi rõ thời gian, hành vi cụ thể, tang vật/thiết bị hoặc người chứng kiến..." class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-600"></textarea>
+        </div>
+
+        <div>
+          <label for="cvEvidence" class="block text-xs font-semibold text-slate-700 mb-1">Minh chứng đính kèm / Biên bản hiện trường</label>
+          <input id="cvEvidence" type="text" placeholder="VD: Sổ trực mở cổng đi trễ lúc 22g50 (sau mốc 22g30); Trích xuất camera cổng KTX" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-blue-600">
+        </div>
+
+        <div class="pt-2 flex flex-wrap items-center justify-end gap-2 border-t border-slate-200">
+          <button type="button" onclick="closeModal('createViolationModal')" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs sm:text-sm">Hủy</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold text-xs sm:text-sm flex items-center gap-1.5 shadow-sm">
+            <i data-lucide="send" class="w-4 h-4"></i> Lập biên bản & Gửi Email yêu cầu giải trình
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 2: CHI TIẾT HỒ SƠ, NỘP GIẢI TRÌNH (SV), THẨM ĐỊNH (CHUYÊN VIÊN) & RA QUYẾT ĐỊNH (ADMIN) -->
+  <div id="detailModal" class="no-print hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 bg-[#142d63] text-white flex items-center justify-between">
+        <div>
+          <h3 id="detailModalTitle" class="text-base font-bold">Chi tiết Hồ sơ Vi phạm Nội quy</h3>
+          <p id="detailModalSubtitle" class="text-xs text-sky-200"></p>
+        </div>
+        <button type="button" onclick="closeModal('detailModal')" class="p-1.5 rounded-lg hover:bg-white/10">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="detailModalBody" class="p-5 overflow-y-auto custom-scrollbar space-y-5 text-xs sm:text-sm"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: THÊM TÀI KHOẢN PHÂN QUYỀN MỚI (ADMIN) -->
+  <div id="addUserModal" class="no-print hidden fixed inset-0 z-40 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+      <div class="px-5 py-4 bg-[#142d63] text-white flex items-center justify-between">
+        <h3 class="text-base font-bold">Thêm Tài khoản & Phân quyền</h3>
+        <button type="button" onclick="closeModal('addUserModal')" class="p-1.5 rounded-lg hover:bg-white/10">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form id="addUserForm" class="p-5 space-y-3 text-xs sm:text-sm">
+        <div>
+          <label for="nuRole" class="block text-xs font-semibold text-slate-700 mb-1">Vai trò phân quyền *</label>
+          <select id="nuRole" required class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white">
+            <option value="STAFF">Chuyên viên (Tổ Quản lý sinh viên)</option>
+            <option value="STUDENT">Sinh viên nội trú</option>
+            <option value="ADMIN">Admin (Ban Quản lý / Giám đốc KTX)</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="nuUsername" class="block text-xs font-semibold text-slate-700 mb-1">Tên đăng nhập / MSSV *</label>
+            <input id="nuUsername" type="text" required placeholder="VD: cv.nam hoặc 50.01..." class="w-full px-3 py-2 rounded-xl border border-slate-300">
+          </div>
+          <div>
+            <label for="nuPassword" class="block text-xs font-semibold text-slate-700 mb-1">Mật khẩu *</label>
+            <input id="nuPassword" type="text" required value="ktx123" class="w-full px-3 py-2 rounded-xl border border-slate-300">
+          </div>
+        </div>
+        <div>
+          <label for="nuFullName" class="block text-xs font-semibold text-slate-700 mb-1">Họ và tên *</label>
+          <input id="nuFullName" type="text" required placeholder="Nhập họ và tên đầy đủ" class="w-full px-3 py-2 rounded-xl border border-slate-300">
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="nuEmail" class="block text-xs font-semibold text-slate-700 mb-1">Email *</label>
+            <input id="nuEmail" type="email" required placeholder="email@hcmue.edu.vn" class="w-full px-3 py-2 rounded-xl border border-slate-300">
+          </div>
+          <div>
+            <label for="nuDept" class="block text-xs font-semibold text-slate-700 mb-1">Đơn vị / Phòng ở *</label>
+            <input id="nuDept" type="text" required placeholder="VD: Tổ QLSV Khu B / P.B201" class="w-full px-3 py-2 rounded-xl border border-slate-300">
+          </div>
+        </div>
+        <div class="pt-2 flex justify-end gap-2 border-t border-slate-100">
+          <button type="button" onclick="closeModal('addUserModal')" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 font-semibold text-xs">Hủy</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-semibold text-xs">Tạo tài khoản</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 4: XEM & IN VĂN BẢN CHUẨN NGHỊ ĐỊNH 30/2020/NĐ-CP -->
+  <div id="printModal" class="hidden fixed inset-0 z-50 bg-slate-900/75 overflow-y-auto p-3 sm:p-6">
+    <div class="no-print max-w-4xl mx-auto mb-3 bg-slate-900 text-white rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 shadow-lg">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs font-bold uppercase tracking-wider text-sky-300 mr-1">Biểu mẫu NĐ 30/2020/NĐ-CP:</span>
+        <button type="button" id="printTab-BIEN_BAN" onclick="switchPrintDocType('BIEN_BAN')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition">1. Biên bản vi phạm</button>
+        <button type="button" id="printTab-GIAI_TRINH" onclick="switchPrintDocType('GIAI_TRINH')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition">2. Bản giải trình SV</button>
+        <button type="button" id="printTab-QUYET_DINH" onclick="switchPrintDocType('QUYET_DINH')" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition">3. Thông báo / Quyết định xử lý</button>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="window.print()" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5">
+          <i data-lucide="printer" class="w-4 h-4"></i> In A4 / Xuất PDF
+        </button>
+        <button type="button" onclick="closeModal('printModal')" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-semibold">Đóng</button>
+      </div>
+    </div>
+    <div id="nd30PrintArea" class="nd30-paper"></div>
+  </div>
+
+  <!-- MODAL XÁC NHẬN THAO TÁC (thay thế hoàn toàn hộp thoại trình duyệt) -->
+  <div id="actionConfirmModal" class="no-print hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-sm w-full p-5 space-y-4">
+      <div class="flex items-start gap-3">
+        <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h4 id="confirmModalTitle" class="text-sm font-bold text-slate-900">Xác nhận thao tác</h4>
+          <p id="confirmModalMessage" class="text-xs text-slate-600 mt-1"></p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closeConfirmModal()" class="px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Hủy</button>
+        <button type="button" id="confirmModalAcceptBtn" class="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">Đồng ý</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST THÔNG BÁO -->
+  <div id="toastContainer" class="no-print fixed bottom-4 right-4 z-50 space-y-2 max-w-sm w-full pointer-events-none"></div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
